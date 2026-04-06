@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Focus Timer</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+  --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+  --text-3xl: clamp(2.5rem, 1rem + 4vw, 5rem);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem;
+  --space-4: 1rem;    --space-6: 1.5rem; --space-8: 2rem;
+  --space-10: 2.5rem; --space-12: 3rem;
+  --radius-sm: 0.375rem; --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;  --radius-xl: 1rem; --radius-full: 9999px;
+  --font-body: 'Satoshi', 'Inter', sans-serif;
+  --transition-interactive: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --neon-focus:   #00f5d4;
+  --neon-break:   #a855f7;
+  --neon-long:    #f97316;
+  --ring-size: clamp(220px, 40vw, 320px);
+  --ring-stroke: 10;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+body {
+  min-height: 100dvh; font-family: var(--font-body);
+  font-size: var(--text-base); background: #0a0a0f; color: #e2e2f0;
+  overflow-x: hidden; transition: background 0.8s cubic-bezier(0.16,1,0.3,1);
+  position: relative;
+}
+button { cursor: pointer; background: none; border: none; font: inherit; color: inherit; }
+body[data-bg="ember"]    { background: #0f0800; }
+body[data-bg="ocean"]    { background: #00080f; }
+body[data-bg="aurora"]   { background: #060010; }
+body[data-bg="void"]     { background: #000308; }
+body[data-bg="inferno"]  { background: #0f0200; }
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.35;
+  transition: background 0.8s cubic-bezier(0.16,1,0.3,1);
+}
+body[data-bg="default"]::before { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.45 0.18 192 / 0.25), transparent 70%); }
+body[data-bg="ember"]::before   { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.55 0.2 40 / 0.3), transparent 70%); }
+body[data-bg="ocean"]::before   { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.45 0.18 240 / 0.3), transparent 70%); }
+body[data-bg="aurora"]::before  { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.55 0.22 310 / 0.3), transparent 70%); }
+body[data-bg="void"]::before    { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.4 0.1 220 / 0.25), transparent 70%); }
+body[data-bg="inferno"]::before { background: radial-gradient(ellipse 80% 60% at 50% 0%, oklch(0.5 0.25 20 / 0.3), transparent 70%); }
+
+body.deep-work .app-header,
+body.deep-work .controls-row,
+body.deep-work .stats-bar,
+body.deep-work .theme-gallery,
+body.deep-work .mode-tabs {
+  opacity: 0.06; pointer-events: none;
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+body.deep-work .timer-center { opacity: 1; pointer-events: all; }
+body.deep-work .deep-work-btn { opacity: 0.35 !important; pointer-events: all !important; }
+
+.app-wrapper {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 100dvh; padding: var(--space-8) var(--space-4); gap: var(--space-8);
+}
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; max-width: 540px;
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.logo {
+  display: flex; align-items: center; gap: var(--space-2);
+  font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: #a0a0c0;
+}
+.deep-work-btn {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
+  border: 1px solid oklch(1 0 0 / 0.12); background: oklch(1 0 0 / 0.04);
+  font-size: var(--text-xs); font-weight: 500; color: #8080a0; letter-spacing: 0.06em;
+  transition: color var(--transition-interactive), border-color var(--transition-interactive), background var(--transition-interactive);
+}
+.deep-work-btn:hover { color: #c0c0e0; border-color: oklch(1 0 0 / 0.25); background: oklch(1 0 0 / 0.08); }
+.deep-work-btn.active { color: var(--neon-focus); border-color: oklch(from var(--neon-focus) l c h / 0.5); }
+.mode-tabs {
+  display: flex; gap: var(--space-2);
+  background: oklch(1 0 0 / 0.04); border: 1px solid oklch(1 0 0 / 0.08);
+  border-radius: var(--radius-full); padding: var(--space-1);
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.mode-tab {
+  padding: var(--space-2) var(--space-6); border-radius: var(--radius-full);
+  font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #606080;
+  transition: color var(--transition-interactive), background var(--transition-interactive), box-shadow var(--transition-interactive);
+}
+.mode-tab.active { background: oklch(1 0 0 / 0.1); color: #e0e0ff; }
+.mode-tab[data-mode="focus"].active      { color: var(--neon-focus); box-shadow: 0 0 16px oklch(from var(--neon-focus) l c h / 0.2); }
+.mode-tab[data-mode="break"].active      { color: var(--neon-break); box-shadow: 0 0 16px oklch(from var(--neon-break) l c h / 0.2); }
+.mode-tab[data-mode="longbreak"].active  { color: var(--neon-long);  box-shadow: 0 0 16px oklch(from var(--neon-long)  l c h / 0.2); }
+.timer-center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; width: var(--ring-size); height: var(--ring-size);
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.ring-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform: rotate(-90deg); overflow: visible;
+}
+.ring-track { fill: none; stroke: oklch(1 0 0 / 0.06); stroke-width: var(--ring-stroke); stroke-linecap: round; }
+.ring-progress {
+  fill: none; stroke: var(--neon-focus); stroke-width: var(--ring-stroke); stroke-linecap: round;
+  filter: drop-shadow(0 0 6px var(--neon-focus)) drop-shadow(0 0 16px var(--neon-focus));
+  transition: stroke 0.5s cubic-bezier(0.16,1,0.3,1), filter 0.5s cubic-bezier(0.16,1,0.3,1);
+  stroke-dasharray: 0 9999;
+}
+.ring-pulse { fill: none; stroke: var(--neon-focus); stroke-width: 1; stroke-linecap: round; opacity: 0; transition: stroke 0.5s; }
+.timer-display {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
+  position: relative; z-index: 2;
+}
+.timer-time {
+  font-size: var(--text-3xl); font-weight: 900; letter-spacing: -0.02em;
+  color: #f0f0ff; font-variant-numeric: tabular-nums; line-height: 1;
+  text-shadow: 0 0 30px oklch(from var(--neon-focus) l c h / 0.4);
+  transition: text-shadow 0.5s cubic-bezier(0.16,1,0.3,1);
+}
+.timer-label {
+  font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--neon-focus); transition: color 0.5s cubic-bezier(0.16,1,0.3,1);
+}
+.controls-row {
+  display: flex; align-items: center; gap: var(--space-4);
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.btn-main {
+  width: 64px; height: 64px; border-radius: var(--radius-full);
+  background: var(--neon-focus); color: #000;
+  display: flex; align-items: center; justify-content: center; font-size: 24px;
+  box-shadow: 0 0 20px oklch(from var(--neon-focus) l c h / 0.4), 0 0 60px oklch(from var(--neon-focus) l c h / 0.15);
+  transition: background var(--transition-interactive), box-shadow var(--transition-interactive), transform var(--transition-interactive);
+}
+.btn-main:hover  { transform: scale(1.08); }
+.btn-main:active { transform: scale(0.96); }
+.btn-secondary {
+  width: 44px; height: 44px; border-radius: var(--radius-full);
+  border: 1px solid oklch(1 0 0 / 0.12); background: oklch(1 0 0 / 0.04);
+  display: flex; align-items: center; justify-content: center; color: #6060a0; font-size: 18px;
+  transition: color var(--transition-interactive), border-color var(--transition-interactive), background var(--transition-interactive), transform var(--transition-interactive);
+}
+.btn-secondary:hover  { color: #c0c0e0; border-color: oklch(1 0 0 / 0.25); background: oklch(1 0 0 / 0.08); transform: scale(1.05); }
+.btn-secondary:active { transform: scale(0.95); }
+.stats-bar {
+  display: flex; align-items: center; gap: var(--space-8);
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.stat-value {
+  font-size: var(--text-xl); font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #3030a0; line-height: 1;
+  transition: color 0.4s cubic-bezier(0.16,1,0.3,1), text-shadow 0.4s cubic-bezier(0.16,1,0.3,1);
+}
+.stat-label { font-size: var(--text-xs); font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: #404060; }
+.session-dots { display: flex; gap: var(--space-2); align-items: center; }
+.session-dot {
+  width: 8px; height: 8px; border-radius: var(--radius-full);
+  background: #202040; border: 1px solid oklch(1 0 0 / 0.06);
+  transition: background var(--transition-interactive), box-shadow var(--transition-interactive);
+}
+.theme-gallery {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-3);
+  transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+.theme-label { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #404060; }
+.theme-swatches { display: flex; gap: var(--space-3); }
+.theme-swatch {
+  width: 28px; height: 28px; border-radius: var(--radius-full);
+  border: 2px solid transparent; cursor: pointer;
+  transition: transform var(--transition-interactive), border-color var(--transition-interactive), box-shadow var(--transition-interactive);
+}
+.theme-swatch:hover  { transform: scale(1.15); }
+.theme-swatch.active { border-color: #ffffff; box-shadow: 0 0 12px oklch(1 0 0 / 0.3); }
+.theme-swatch.locked { opacity: 0.22; cursor: not-allowed; filter: grayscale(0.8); }
+.theme-swatch.locked:hover { transform: scale(1); }
+.swatch-default { background: radial-gradient(circle at 40% 40%, #00f5d4, #0a6060); }
+.swatch-ember   { background: radial-gradient(circle at 40% 40%, #f97316, #7c1a00); }
+.swatch-ocean   { background: radial-gradient(circle at 40% 40%, #38bdf8, #003060); }
+.swatch-aurora  { background: radial-gradient(circle at 40% 40%, #a855f7, #2d0050); }
+.swatch-void    { background: radial-gradient(circle at 40% 40%, #22d3ee, #001a30); }
+.swatch-inferno { background: radial-gradient(circle at 40% 40%, #ef4444, #500000); }
+.theme-unlock-hint { font-size: var(--text-xs); color: #404060; letter-spacing: 0.06em; }
+#particle-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 100; width: 100%; height: 100%; }
+.toast {
+  position: fixed; bottom: var(--space-8); left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: oklch(0.15 0.05 240 / 0.9); border: 1px solid oklch(1 0 0 / 0.12);
+  border-radius: var(--radius-full); padding: var(--space-3) var(--space-6);
+  font-size: var(--text-sm); font-weight: 600; color: #c0c0e0; letter-spacing: 0.04em;
+  backdrop-filter: blur(16px); opacity: 0; z-index: 200; white-space: nowrap;
+  transition: opacity 0.3s cubic-bezier(0.16,1,0.3,1), transform 0.3s cubic-bezier(0.16,1,0.3,1);
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+@keyframes ringPulse {
+  0%   { stroke-dasharray: 0 9999; opacity: 0.6; stroke-width: 10; }
+  100% { stroke-dasharray: 9999 0; opacity: 0; stroke-width: 1; }
+}
+@keyframes pulseGlow {
+  0%, 100% { filter: drop-shadow(0 0 6px var(--neon-focus)) drop-shadow(0 0 16px var(--neon-focus)); }
+  50%       { filter: drop-shadow(0 0 12px var(--neon-focus)) drop-shadow(0 0 32px var(--neon-focus)) drop-shadow(0 0 64px var(--neon-focus)); }
+}
+.ring-progress.running { animation: pulseGlow 2s ease-in-out infinite; }
+@media (max-width: 480px) {
+  .mode-tab { padding: var(--space-2) var(--space-4); }
+  .stats-bar { gap: var(--space-6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body data-bg="default">
+<canvas id="particle-canvas"></canvas>
+<div class="toast" id="toast"></div>
+<div class="app-wrapper">
+  <header class="app-header">
+    <div class="logo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-label="Logo">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5" opacity="0.4"/>
+        <path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15 3.5C15 3.5 14 2 12 2s-3 1.5-3 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Focus
+    </div>
+    <button class="deep-work-btn" id="deepWorkBtn" aria-label="Toggle Deep Work Mode">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+        <line x1="1" y1="1" x2="23" y2="23"/>
+      </svg>
+      Deep Work
+    </button>
+  </header>
+  <div class="mode-tabs" role="tablist">
+    <button class="mode-tab active" data-mode="focus"     role="tab" aria-selected="true">Focus</button>
+    <button class="mode-tab"        data-mode="break"     role="tab" aria-selected="false">Break</button>
+    <button class="mode-tab"        data-mode="longbreak" role="tab" aria-selected="false">Long</button>
+  </div>
+  <div class="timer-center" id="timerCenter" role="timer" aria-live="polite">
+    <svg class="ring-svg" viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="ring-track"    cx="100" cy="100" r="88"/>
+      <circle class="ring-pulse"    id="ringPulse"    cx="100" cy="100" r="88"/>
+      <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="88"/>
+    </svg>
+    <div class="timer-display">
+      <div class="timer-time" id="timerTime">25:00</div>
+      <div class="timer-label" id="timerLabel">FOCUS</div>
+    </div>
+  </div>
+  <div class="controls-row">
+    <button class="btn-secondary" id="resetBtn" aria-label="Reset">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+      </svg>
+    </button>
+    <button class="btn-main" id="startBtn" aria-label="Start">
+      <svg id="playIcon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+      <svg id="pauseIcon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+        <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+      </svg>
+    </button>
+    <button class="btn-secondary" id="skipBtn" aria-label="Skip">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polygon points="5,4 15,12 5,20" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/>
+      </svg>
+    </button>
+  </div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-value" id="statSessions">0</div>
+      <div class="stat-label">Sessions</div>
+    </div>
+    <div class="session-dots" id="sessionDots">
+      <div class="session-dot" data-dot="0"></div>
+      <div class="session-dot" data-dot="1"></div>
+      <div class="session-dot" data-dot="2"></div>
+      <div class="session-dot" data-dot="3"></div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="statMinutes">0</div>
+      <div class="stat-label">Minutes</div>
+    </div>
+  </div>
+  <div class="theme-gallery">
+    <div class="theme-label">Themes</div>
+    <div class="theme-swatches">
+      <button class="theme-swatch swatch-default active" data-theme-name="default" title="Default"              aria-label="Default theme"></button>
+      <button class="theme-swatch swatch-ember   locked" data-theme-name="ember"   title="Ember — unlock at 1"  aria-label="Ember theme"   data-unlock="1"></button>
+      <button class="theme-swatch swatch-ocean   locked" data-theme-name="ocean"   title="Ocean — unlock at 2"  aria-label="Ocean theme"   data-unlock="2"></button>
+      <button class="theme-swatch swatch-aurora  locked" data-theme-name="aurora"  title="Aurora — unlock at 3" aria-label="Aurora theme"  data-unlock="3"></button>
+      <button class="theme-swatch swatch-void    locked" data-theme-name="void"    title="Void — unlock at 5"   aria-label="Void theme"    data-unlock="5"></button>
+      <button class="theme-swatch swatch-inferno locked" data-theme-name="inferno" title="Inferno — unlock at 8" aria-label="Inferno theme" data-unlock="8"></button>
+    </div>
+    <div class="theme-unlock-hint" id="unlockHint">Complete sessions to unlock themes</div>
+  </div>
+</div>
+<script>
+const MODES = {
+  focus:     { duration: 25*60, label: 'FOCUS',       neon: '#00f5d4' },
+  break:     { duration:  5*60, label: 'SHORT BREAK',  neon: '#a855f7' },
+  longbreak: { duration: 15*60, label: 'LONG BREAK',   neon: '#f97316' },
+};
+const THEME_NEONS = {
+  default:'#00f5d4', ember:'#f97316', ocean:'#38bdf8',
+  aurora:'#a855f7',  void:'#22d3ee', inferno:'#ef4444',
+};
+let currentMode='focus', totalSeconds=MODES.focus.duration, remainingSeconds=totalSeconds;
+let isRunning=false, timerInterval=null, completedSessions=0, totalMinutes=0;
+let currentTheme='default', deepWorkMode=false;
+
+const timerTime   = document.getElementById('timerTime');
+const timerLabel  = document.getElementById('timerLabel');
+const startBtn    = document.getElementById('startBtn');
+const resetBtn    = document.getElementById('resetBtn');
+const skipBtn     = document.getElementById('skipBtn');
+const playIcon    = document.getElementById('playIcon');
+const pauseIcon   = document.getElementById('pauseIcon');
+const statSessions= document.getElementById('statSessions');
+const statMinutes = document.getElementById('statMinutes');
+const ringProgress= document.getElementById('ringProgress');
+const ringPulse   = document.getElementById('ringPulse');
+const deepWorkBtn = document.getElementById('deepWorkBtn');
+const unlockHint  = document.getElementById('unlockHint');
+const toastEl     = document.getElementById('toast');
+const canvas      = document.getElementById('particle-canvas');
+const ctx         = canvas.getContext('2d');
+
+const CIRC = 2 * Math.PI * 88;
+function setRingProgress(f) { ringProgress.style.strokeDasharray = `${f*CIRC} ${CIRC}`; }
+function formatTime(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+function updateDisplay() {
+  timerTime.textContent = formatTime(remainingSeconds);
+  setRingProgress(1-(remainingSeconds/totalSeconds));
+  document.title = `${formatTime(remainingSeconds)} · Pomodoro`;
+}
+function setNeonColor(c) {
+  document.documentElement.style.setProperty('--neon-focus', c);
+  ringProgress.style.stroke  = c;
+  ringProgress.style.filter  = `drop-shadow(0 0 6px ${c}) drop-shadow(0 0 16px ${c})`;
+  ringPulse.style.stroke     = c;
+  timerLabel.style.color     = c;
+  startBtn.style.background  = c;
+  startBtn.style.boxShadow   = `0 0 20px ${c}40, 0 0 60px ${c}26`;
+  timerTime.style.textShadow = `0 0 30px ${c}66`;
+}
+function switchMode(mode) {
+  stopTimer(); currentMode=mode;
+  totalSeconds=MODES[mode].duration; remainingSeconds=totalSeconds;
+  document.querySelectorAll('.mode-tab').forEach(t=>{
+    const a=t.dataset.mode===mode; t.classList.toggle('active',a); t.setAttribute('aria-selected',a.toString());
+  });
+  timerLabel.textContent=MODES[mode].label;
+  setNeonColor(mode==='focus' ? THEME_NEONS[currentTheme] : MODES[mode].neon);
+  setRingProgress(0); updateDisplay();
+}
+function startTimer() {
+  isRunning=true; playIcon.style.display='none'; pauseIcon.style.display='';
+  ringProgress.classList.add('running');
+  timerInterval=setInterval(()=>{
+    if(remainingSeconds<=0){clearInterval(timerInterval);isRunning=false;onSessionComplete();return;}
+    remainingSeconds--; updateDisplay();
+  },1000);
+}
+function stopTimer() {
+  clearInterval(timerInterval); isRunning=false;
+  playIcon.style.display=''; pauseIcon.style.display='none';
+  ringProgress.classList.remove('running');
+}
+function resetTimer(){ stopTimer(); remainingSeconds=totalSeconds; setRingProgress(0); updateDisplay(); }
+function toggleTimer(){ isRunning?stopTimer():startTimer(); }
+
+function onSessionComplete() {
+  playIcon.style.display=''; pauseIcon.style.display='none';
+  ringProgress.classList.remove('running'); setRingProgress(1);
+  if(currentMode==='focus'){
+    completedSessions++; totalMinutes+=Math.round(MODES.focus.duration/60);
+    updateStats(); fireParticles(); triggerRingPulse(); checkThemeUnlocks();
+    showToast(`\uD83C\uDFAF Session ${completedSessions} complete! Great work.`);
+    setTimeout(()=>switchMode(completedSessions%4===0?'longbreak':'break'),1500);
+  } else {
+    showToast('\u23F0 Break over \u2014 time to focus!');
+    setTimeout(()=>switchMode('focus'),1500);
+  }
+}
+function updateStats() {
+  animateNumber(statSessions,completedSessions); animateNumber(statMinutes,totalMinutes);
+  const n=THEME_NEONS[currentTheme];
+  const bright=Math.min(0.2+(completedSessions*0.1),1);
+  const alpha=Math.min(20+(completedSessions*18),255).toString(16).padStart(2,'0');
+  statSessions.style.color=n+alpha;
+  statSessions.style.textShadow=completedSessions>0?`0 0 ${completedSessions*8}px ${n}80`:'none';
+  const v=Math.floor(bright*0xff).toString(16).padStart(2,'0');
+  const l=Math.floor(bright*0x60).toString(16).padStart(2,'0');
+  statMinutes.style.color=`#${l}${l}${v}`;
+  document.querySelectorAll('.session-dot').forEach((d,i)=>{
+    const on=i<(completedSessions%4);
+    d.classList.toggle('done',on);
+    d.style.background=on?n:'';
+    d.style.boxShadow=on?`0 0 6px ${n}`:'';
+  });
+}
+function animateNumber(el,target){
+  const start=parseInt(el.textContent)||0, dur=600, t0=performance.now();
+  function step(now){const t=Math.min((now-t0)/dur,1),e=1-Math.pow(1-t,3);el.textContent=Math.round(start+(target-start)*e);if(t<1)requestAnimationFrame(step);}
+  requestAnimationFrame(step);
+}
+function checkThemeUnlocks(){
+  let nu=null;
+  document.querySelectorAll('.theme-swatch').forEach(s=>{
+    const u=parseInt(s.dataset.unlock||0);
+    if(u>0&&completedSessions>=u&&s.classList.contains('locked')){s.classList.remove('locked');nu=s.dataset.themeName;}
+  });
+  if(nu) setTimeout(()=>showToast(`\uD83C\uDFA8 "${nu}" theme unlocked!`),1800);
+  updateUnlockHint();
+}
+function updateUnlockHint(){
+  const rem=document.querySelectorAll('.theme-swatch.locked');
+  if(!rem.length){unlockHint.textContent='All themes unlocked! \u2B50';return;}
+  const n=parseInt(rem[0].dataset.unlock)-completedSessions;
+  unlockHint.textContent=`${n} more session${n!==1?'s':''} to unlock next theme`;
+}
+function applyTheme(name){
+  currentTheme=name; document.body.dataset.bg=name;
+  document.querySelectorAll('.theme-swatch').forEach(s=>s.classList.toggle('active',s.dataset.themeName===name));
+  if(currentMode==='focus') setNeonColor(THEME_NEONS[name]);
+  updateStats();
+}
+document.querySelectorAll('.theme-swatch').forEach(s=>{
+  s.addEventListener('click',()=>{
+    if(s.classList.contains('locked')){showToast(`\uD83D\uDD12 Complete ${s.dataset.unlock} sessions to unlock`);return;}
+    applyTheme(s.dataset.themeName);
+  });
+});
+function triggerRingPulse(){
+  ringPulse.style.animation='none'; ringPulse.offsetHeight;
+  ringPulse.style.animation='ringPulse 1.2s cubic-bezier(0.16,1,0.3,1) forwards';
+}
+
+// Particles
+let particles=[];
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+resizeCanvas(); window.addEventListener('resize',resizeCanvas);
+class Particle{
+  constructor(x,y,color){
+    this.x=x;this.y=y;
+    const a=Math.random()*Math.PI*2,sp=3+Math.random()*8;
+    this.vx=Math.cos(a)*sp; this.vy=Math.sin(a)*sp-4;
+    this.life=1; this.decay=0.012+Math.random()*0.018;
+    this.size=3+Math.random()*5; this.color=color; this.gravity=0.18;
+    this.shape=Math.random()>0.5?'circle':'rect';
+    this.rotation=Math.random()*Math.PI*2; this.rotSpeed=(Math.random()-0.5)*0.2;
+  }
+  update(){this.vx*=0.97;this.vy+=this.gravity;this.x+=this.vx;this.y+=this.vy;this.life-=this.decay;this.rotation+=this.rotSpeed;}
+  draw(c){
+    c.save();c.globalAlpha=Math.max(0,this.life);c.fillStyle=this.color;
+    c.shadowColor=this.color;c.shadowBlur=8;
+    c.translate(this.x,this.y);c.rotate(this.rotation);
+    if(this.shape==='circle'){c.beginPath();c.arc(0,0,this.size/2,0,Math.PI*2);c.fill();}
+    else c.fillRect(-this.size/2,-this.size/2,this.size,this.size);
+    c.restore();
+  }
+}
+function fireParticles(){
+  const cx=window.innerWidth/2,cy=window.innerHeight/2;
+  const colors=[THEME_NEONS[currentTheme],'#ffffff','#f0f0ff',MODES.break.neon,'#fbbf24','#f472b6'];
+  for(let i=0;i<150;i++) particles.push(new Particle(cx,cy,colors[Math.floor(Math.random()*colors.length)]));
+}
+function animateParticles(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.update();p.draw(ctx);});
+  requestAnimationFrame(animateParticles);
+}
+animateParticles();
+
+let toastTimeout=null;
+function showToast(msg){
+  toastEl.textContent=msg; toastEl.classList.add('show');
+  if(toastTimeout)clearTimeout(toastTimeout);
+  toastTimeout=setTimeout(()=>toastEl.classList.remove('show'),3200);
+}
+deepWorkBtn.addEventListener('click',()=>{
+  deepWorkMode=!deepWorkMode;
+  document.body.classList.toggle('deep-work',deepWorkMode);
+  deepWorkBtn.classList.toggle('active',deepWorkMode);
+  showToast(deepWorkMode?'\uD83E\uDDE0 Deep Work Mode — stay focused.':'\uD83D\uDCA1 Deep Work Mode off.');
+});
+startBtn.addEventListener('click',toggleTimer);
+resetBtn.addEventListener('click',()=>{resetTimer();showToast('Timer reset.');});
+skipBtn.addEventListener('click',()=>{stopTimer();onSessionComplete();});
+document.querySelectorAll('.mode-tab').forEach(t=>t.addEventListener('click',()=>switchMode(t.dataset.mode)));
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();toggleTimer();}
+  if(e.code==='KeyR')resetTimer();
+  if(e.code==='KeyD')deepWorkBtn.click();
+});
+setRingProgress(0); updateDisplay(); updateUnlockHint(); setNeonColor(THEME_NEONS.default);
+showToast('\u25B6 Press Space or the button to start focusing \uD83C\uDFAF');
+</script>
+</body>
+</html>
